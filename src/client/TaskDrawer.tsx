@@ -18,6 +18,8 @@ export function TaskDrawer({
   remoteTask,
   onReviewLatest,
   error,
+  assignees,
+  newAssignee = false,
 }: {
   task: Task | null;
   initialStatus: Task["status"];
@@ -27,8 +29,11 @@ export function TaskDrawer({
   remoteTask?: Task;
   onReviewLatest(task: Task): void;
   error: string;
+  assignees: string[];
+  newAssignee?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const assigneeInput = useRef<HTMLInputElement>(null);
   const [form, setForm] = useState<TaskInput>({
     title: task?.title || "",
     description: task?.description || "",
@@ -42,6 +47,7 @@ export function TaskDrawer({
     const instance = dialog.current;
     const opener = document.activeElement;
     instance?.showModal();
+    if (newAssignee) assigneeInput.current?.focus();
     return () => {
       instance?.close();
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
@@ -90,12 +96,18 @@ export function TaskDrawer({
           </button>
         </header>
         <h2 id="drawer-title">
-          {task ? "The whole story." : "What’s up next?"}
+          {task
+            ? "The whole story."
+            : newAssignee
+              ? "Bring someone in."
+              : "What’s up next?"}
         </h2>
         <p className="muted">
           {task
             ? "Every detail brings the next release a little closer."
-            : "The next release starts with a clear first step."}
+            : newAssignee
+              ? "Enter their name and first task. Saving adds them to the board’s assignee list."
+              : "The next release starts with a clear first step."}
         </p>
         {error && (
           <div className="error-banner" role="alert">
@@ -137,7 +149,7 @@ export function TaskDrawer({
             Task title
             <input
               aria-label="Task title"
-              autoFocus
+              autoFocus={!newAssignee}
               required
               maxLength={200}
               value={form.title}
@@ -195,18 +207,25 @@ export function TaskDrawer({
               <UserRound size={16} /> Assignee
             </span>
             <input
+              ref={assigneeInput}
               aria-label="Assignee"
+              aria-describedby="assignee-hint"
+              required={newAssignee}
               maxLength={80}
               value={form.assignee}
               onChange={(event) => update("assignee", event.target.value)}
-              placeholder="Unassigned"
+              placeholder="Choose or type a new name"
               list="team-members"
             />
+            <small id="assignee-hint" className="field-hint">
+              Choose an existing name or type anyone new. Saved names appear in
+              the assignee filter.
+            </small>
           </label>
           <datalist id="team-members">
-            <option>Prathamesh</option>
-            <option>Maya</option>
-            <option>Arjun</option>
+            {assignees.map((name) => (
+              <option key={name} value={name} />
+            ))}
           </datalist>
           {task && (
             <p className="task-meta">
@@ -224,7 +243,11 @@ export function TaskDrawer({
             </button>
             <button
               className="button primary"
-              disabled={saving || !form.title.trim()}
+              disabled={
+                saving ||
+                !form.title.trim() ||
+                (newAssignee && !form.assignee.trim())
+              }
             >
               {saving ? "Saving…" : task ? "Save changes" : "Create task"}
             </button>

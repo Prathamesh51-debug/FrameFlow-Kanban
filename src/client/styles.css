@@ -1156,6 +1156,12 @@ select {
 .drawer-content label svg {
   color: #bd96b8;
 }
+.field-hint {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.6;
+}
 .drawer-content input,
 .drawer-content textarea,
 .drawer-content select {

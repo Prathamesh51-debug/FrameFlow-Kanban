@@ -1,6 +1,34 @@
-# Hoichoi Premiere
+# FrameFlow-Kanban
+
+[Live demo](https://frameflow-kanban.onrender.com/) · [GitHub repository](https://github.com/Prathamesh51-debug/FrameFlow-Kanban)
 
 A Hoichoi-inspired collaborative Kanban board built with React, TypeScript, a Node.js API, and SQL persistence. Four columns, one shared view of the work. The selected Premiere design brings a cinematic red-and-purple hero, original poster artwork, dark task panels, and an accessible matching details drawer.
+
+## Screenshots
+
+### Board
+
+The shared production slate with four workflow columns, combined filters, progress, and live connection status.
+
+![FrameFlow board with cinematic header, task cards, and filters](assets/screenshots/board.png)
+
+### Task details
+
+Open a card to edit its title, description, priority, status, and assignee.
+
+![Task details drawer with editable task fields](assets/screenshots/task-details.png)
+
+### Add an assignee
+
+Choose **Add assignee…** in the assignee filter, enter a name and their first task, then save. Names are shared through saved tasks and become available in filters and suggestions. Any task can also be reassigned by typing a new name in its details drawer.
+
+![New assignee flow with a custom name and first task](assets/screenshots/add-assignee.png)
+
+### Mobile board
+
+Swipe horizontally through columns and open the full-width task drawer on a phone.
+
+<img src="assets/screenshots/mobile-board.png" alt="Mobile board with search, assignee filters, and horizontally scrollable task columns" width="390" />
 
 ## Run locally
 
@@ -46,6 +74,7 @@ API contract tests also run against PostgreSQL when `TEST_DATABASE_URL` is set. 
 - Create, edit, delete, and inspect tasks in a native modal drawer with focus containment and Escape support.
 - Move cards between Backlog, Todo, In Progress, and Done; reorder within a column. Drag from the grip, or focus the grip and use Space, arrow keys, and Space again. The drawer status selector provides an alternative way to move a task.
 - Combine title search, priority, and assignee filters. Their `q`, `priority`, and `assignee` query parameters survive refresh and can be shared.
+- Add any assignee by choosing **Add assignee…** in the assignee filter and saving their name with a first task, or type a new name while editing any task. Saved names appear in filters and task suggestions across sessions; there is no fixed three-person limit.
 - Apply edits, moves, creation, and deletion immediately, with rollback and an actionable error on failed requests.
 - Receive committed changes from other sessions through server-sent events without reloading.
 - Display loading, connection, error, empty, filtered-empty, and pending states. The board scrolls horizontally on small screens.

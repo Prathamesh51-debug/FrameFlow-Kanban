@@ -50,6 +50,8 @@ const readFilters = (): Filters => {
   };
 };
 const icons = [CircleDashed, Circle, Clock3, CircleCheck];
+// Longer than the maximum assignee name, so it cannot collide with a person.
+const ADD_ASSIGNEE = "add-assignee".padEnd(81, "_");
 function Column({
   status,
   tasks,
@@ -122,6 +124,7 @@ export default function App() {
   const [drawer, setDrawer] = useState<{
     task: Task | null;
     status: Status;
+    newAssignee?: boolean;
   } | null>(null);
   const [tools, setTools] = useState(false),
     [copied, setCopied] = useState(false);
@@ -165,7 +168,13 @@ export default function App() {
     if (task && patch) await board.mutate(task, patch);
   }
   async function save(input: TaskInput) {
-    if (!drawer?.task) return board.mutate(null, undefined, input);
+    if (!drawer?.task) {
+      const saved = await board.mutate(null, undefined, input);
+      if (saved && drawer?.newAssignee) {
+        filter({ q: "", priority: "", assignee: input.assignee.trim() });
+      }
+      return saved;
+    }
     const patch = Object.fromEntries(
       Object.entries(input).filter(
         ([key, value]) => value !== drawer.task![key as keyof Task],
@@ -363,12 +372,23 @@ export default function App() {
               <select
                 id="assignee-filter"
                 value={filters.assignee}
-                onChange={(event) => filter({ assignee: event.target.value })}
+                onChange={(event) => {
+                  if (event.target.value === ADD_ASSIGNEE) {
+                    setDrawer({
+                      task: null,
+                      status: "Backlog",
+                      newAssignee: true,
+                    });
+                  } else {
+                    filter({ assignee: event.target.value });
+                  }
+                }}
               >
                 <option value="">All assignees</option>
                 {assignees.map((name) => (
                   <option key={name}>{name}</option>
                 ))}
+                <option value={ADD_ASSIGNEE}>Add assignee…</option>
               </select>
               <button
                 className={`icon-button tools-button ${tools ? "active" : ""}`}
@@ -513,6 +533,8 @@ export default function App() {
           key={drawer.task?.id || "new"}
           task={drawer.task}
           initialStatus={drawer.status}
+          newAssignee={drawer.newAssignee}
+          assignees={assignees.filter((name) => name !== "Unassigned")}
           error={board.error}
           remoteTask={board.tasks.find((task) => task.id === drawer.task?.id)}
           onReviewLatest={(task) => {
