@@ -4,7 +4,7 @@ A Hoichoi-inspired collaborative Kanban board built with React, TypeScript, a No
 
 ## Run locally
 
-Requires Node.js **24 or newer** and npm. No credentials or external database are needed.
+Requires Node.js **24 or newer** and npm. SQLite works locally without credentials. Setting `DATABASE_URL` switches the server to PostgreSQL, including Neon.
 
 ```sh
 npm ci
@@ -20,7 +20,15 @@ npm run build
 npm start
 ```
 
-Open **http://127.0.0.1:3000**. `PORT`, `HOST`, and `DATABASE_PATH` optionally override the Node server defaults. Bind `HOST=0.0.0.0` inside a container. Set `DEMO_FAILURES=false` to disable the explicit failure simulation header on the Node server.
+Open **http://127.0.0.1:3000**. The start and development commands load `.env` and `.env.local` when present; existing environment variables take precedence. `PORT`, `HOST`, and `DATABASE_PATH` optionally override the Node server defaults. Bind `HOST=0.0.0.0` inside a container. Set `DEMO_FAILURES=false` to disable the explicit failure simulation header on the Node server.
+
+## Neon and Render
+
+Use Neon’s pooled connection string for `DATABASE_URL` and its direct connection string for `DATABASE_URL_UNPOOLED`. Put credentials in `.env.local` for local development or in Render’s environment settings. Neither connection string belongs in Git. The server applies the PostgreSQL schema at startup; existing tasks are preserved. Without `DATABASE_URL`, local development uses SQLite. On Render, startup requires `DATABASE_URL` to prevent saving tasks to an ephemeral disk.
+
+For Render, choose the free Node web service, set `NODE_VERSION=24` and `HOST=0.0.0.0`, use `npm ci --include=dev && npm run build` as the build command and `npm start` as the start command. Let Render assign `PORT`. Add both database variables above. No separate Neon Auth, Realtime, Functions, or object storage service is required.
+
+The SQLite database and Neon database are separate. Existing local tasks are not copied automatically. Use **Load sample tasks** on a new database or create tasks directly. Tasks stored in Neon survive web-server restarts and redeploys.
 
 ```sh
 npm test
@@ -29,7 +37,9 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Browser checks start their own development servers, use a separate `data/e2e.sqlite` database, and exercise two isolated browser sessions. The production application keeps its normal `data/relay.sqlite` database. The checks cover collaboration, URL state, rollback, conflicts, persisted dragging, and the mobile task drawer.
+Browser checks start their own development servers, use a separate `data/e2e.sqlite` database by default, and exercise two isolated browser sessions. The checks cover collaboration, URL state, rollback, conflicts, persisted dragging, and the mobile task drawer. To verify against a dedicated PostgreSQL database, set `E2E_DATABASE_URL` and `E2E_DATABASE_URL_UNPOOLED`. These browser checks add sample tasks and create/delete their own test tasks.
+
+API contract tests also run against PostgreSQL when `TEST_DATABASE_URL` is set. They clear tables, so they require a dedicated database whose name ends in `_test`. Never point this setting at an application database.
 
 ## Features
 
@@ -71,9 +81,9 @@ Validation errors return HTTP 400, missing tasks 404, version conflicts 409, and
 
 ## Structure and deployment
 
-`src/client` contains the React board, drawer, reconciliation, and network state. `src/server/app.ts` contains the HTTP API, `src/server/node.ts` serves the application, and `src/server/sqlite.ts` provides persistent SQLite storage. `migrations` contains the schema SQL. The production build outputs the frontend to `dist/client`, which the Node server serves alongside the API.
+`src/client` contains the React board, drawer, reconciliation, and network state. `src/server/app.ts` contains the HTTP API, `src/server/node.ts` serves the application, and the SQLite and PostgreSQL adapters provide persistent storage. `migrations` contains schema SQL for each database. The production build outputs the frontend to `dist/client`, which the Node server serves alongside the API.
 
-SQLite was chosen for a one-day assignment so reviewers can run the full product without provisioning PostgreSQL. The migration and transactional boundaries are explicit; production PostgreSQL would need an adapter and equivalent transaction semantics.
+SQLite keeps local evaluation credential-free. PostgreSQL uses one checked-out connection per transaction and serializes board mutations with a transaction-scoped table lock, so rank allocation, task changes, event snapshots, and revision order stay consistent across application instances. Full-board snapshots favor correctness for this small shared board; higher write throughput would require narrower locking and incremental events.
 
 ## Scope and limitations
 

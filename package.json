@@ -7,10 +7,10 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "concurrently -k \"tsx watch src/server/node.ts --port 3017\" \"vite --host 127.0.0.1\"",
+    "dev": "concurrently -k \"node --watch --env-file-if-exists=.env --env-file-if-exists=.env.local --import tsx src/server/node.ts --port 3017\" \"vite --host 127.0.0.1\"",
     "seed": "node scripts/seed.mjs",
     "build": "tsc --noEmit && vite build",
-    "start": "tsx src/server/node.ts",
+    "start": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --import tsx src/server/node.ts",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "typecheck": "tsc --noEmit"
@@ -20,8 +20,11 @@
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
     "@hono/node-server": "^1.19.0",
+    "@neon/config": "^1.14.13",
+    "@neon/env": "^2.1.16",
     "hono": "^4.10.0",
     "lucide-react": "^0.468.0",
+    "pg": "^8.23.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "zod": "^4.1.0"
@@ -29,6 +32,7 @@
   "devDependencies": {
     "@playwright/test": "^1.57.0",
     "@types/node": "^24.0.0",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^5.1.0",

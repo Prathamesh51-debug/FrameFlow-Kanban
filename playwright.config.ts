@@ -15,7 +15,11 @@ export default defineConfig({
       command: "node --import tsx src/server/node.ts --port 3017",
       url: "http://127.0.0.1:3017/api/health",
       reuseExistingServer: false,
-      env: { DATABASE_PATH: "data/e2e.sqlite" },
+      env: {
+        DATABASE_PATH: "data/e2e.sqlite",
+        DATABASE_URL: process.env.E2E_DATABASE_URL || "",
+        DATABASE_URL_UNPOOLED: process.env.E2E_DATABASE_URL_UNPOOLED || "",
+      },
       timeout: 30000,
     },
     {

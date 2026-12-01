@@ -3,8 +3,17 @@ import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { createApp } from "./app";
 import { openDatabase } from "./sqlite";
-mkdirSync("data", { recursive: true });
-const db = openDatabase(process.env.DATABASE_PATH || "data/relay.sqlite");
+import { openPostgresDatabase } from "./postgres";
+if (process.env.RENDER === "true" && !process.env.DATABASE_URL) {
+  throw new Error("Render requires DATABASE_URL so tasks survive restarts.");
+}
+if (!process.env.DATABASE_URL) mkdirSync("data", { recursive: true });
+const db = process.env.DATABASE_URL
+  ? await openPostgresDatabase(
+      process.env.DATABASE_URL,
+      process.env.DATABASE_URL_UNPOOLED,
+    )
+  : openDatabase(process.env.DATABASE_PATH || "data/relay.sqlite");
 const app = createApp(() => db, {
   demoFailures: process.env.DEMO_FAILURES !== "false",
 });
@@ -21,8 +30,8 @@ const server = serve(
   (info) => console.log(`Relay API: http://127.0.0.1:${info.port}`),
 );
 for (const signal of ["SIGINT", "SIGTERM"])
-  process.on(signal, () => {
+  process.on(signal, async () => {
     server.close();
-    db.close();
+    await db.close();
     process.exit(0);
   });

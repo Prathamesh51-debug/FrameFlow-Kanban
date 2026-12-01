@@ -1,14 +1,32 @@
 import { beforeEach, afterEach, expect, test } from "vitest";
 import { createApp } from "../src/server/app";
 import { openDatabase } from "../src/server/sqlite";
+import { openPostgresDatabase } from "../src/server/postgres";
 
-let db: ReturnType<typeof openDatabase>;
+let db:
+  | ReturnType<typeof openDatabase>
+  | Awaited<ReturnType<typeof openPostgresDatabase>>;
 let app: ReturnType<typeof createApp>;
-beforeEach(() => {
-  db = openDatabase(":memory:");
+beforeEach(async () => {
+  const connection = process.env.TEST_DATABASE_URL;
+  if (connection && !new URL(connection).pathname.endsWith("_test")) {
+    throw new Error(
+      "Database tests require a dedicated database ending in _test",
+    );
+  }
+  db = connection
+    ? await openPostgresDatabase(connection)
+    : openDatabase(":memory:");
+  if (connection)
+    await db.batch([
+      db.prepare("DELETE FROM tasks"),
+      db.prepare("DELETE FROM events"),
+    ]);
   app = createApp(() => db);
 });
-afterEach(() => db.close());
+afterEach(async () => {
+  await db?.close();
+});
 const request = async (path: string, method = "GET", body?: unknown) =>
   app.request(path, {
     method,
@@ -193,3 +211,72 @@ test("rebalances exhausted destination ranks atomically and logs the resulting o
   ]);
   expect(result.revision).toBeGreaterThan(third.revision);
 });
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "serializes writes across application instances and preserves data after reconnect",
+  async () => {
+    const otherDb = await openPostgresDatabase(process.env.TEST_DATABASE_URL!);
+    try {
+      const otherApp = createApp(() => otherDb);
+      const responses = await Promise.all(
+        Array.from({ length: 6 }, (_, index) =>
+          (index % 2 ? app : otherApp).request("/api/tasks", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              title: `Concurrent ${index}`,
+              status: "Todo",
+            }),
+          }),
+        ),
+      );
+      expect(responses.every((response) => response.status === 201)).toBe(true);
+      const boards = await Promise.all(
+        responses.map((response) => response.json()),
+      );
+      boards.sort((a, b) => a.revision - b.revision);
+      expect(boards.map((board) => board.tasks.length)).toEqual([
+        1, 2, 3, 4, 5, 6,
+      ]);
+      expect(
+        new Set(
+          boards
+            .at(-1)
+            .tasks.map((task: { position: number }) => task.position),
+        ).size,
+      ).toBe(6);
+      const reconnected = await openPostgresDatabase(
+        process.env.TEST_DATABASE_URL!,
+        "",
+      );
+      try {
+        const restored = await (
+          await createApp(() => reconnected).request("/api/board")
+        ).json();
+        expect(restored).toEqual(boards.at(-1));
+      } finally {
+        await reconnected.close();
+      }
+    } finally {
+      await otherDb.close();
+    }
+  },
+);
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "rolls back an entire database batch when a later statement fails",
+  async () => {
+    const initial = await create();
+    await expect(
+      db.batch([
+        db
+          .prepare("UPDATE tasks SET title=? WHERE id=?")
+          .bind("Must roll back", initial.tasks[0].id),
+        db
+          .prepare("INSERT INTO table_that_does_not_exist VALUES (?)")
+          .bind("fail"),
+      ]),
+    ).rejects.toThrow();
+    expect(await (await request("/api/board")).json()).toEqual(initial);
+  },
+);
