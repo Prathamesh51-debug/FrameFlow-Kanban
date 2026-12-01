@@ -5,7 +5,8 @@
   "type": "module",
   "engines": { "node": ">=24" },
   "scripts": {
-    "dev": "concurrently -k \"tsx watch src/server/node.ts\" \"vite --host 127.0.0.1\"",
+    "dev": "concurrently -k \"tsx watch src/server/node.ts --port 3017\" \"vite --host 127.0.0.1\"",
+    "seed": "node scripts/seed.mjs",
     "build": "tsc --noEmit && vite build",
     "start": "tsx src/server/node.ts",
     "test": "vitest run",

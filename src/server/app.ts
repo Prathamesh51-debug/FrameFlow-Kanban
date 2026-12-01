@@ -3,6 +3,7 @@ import { streamSSE } from 'hono/streaming';
 import { z } from 'zod';
 import { STATUSES, type Snapshot } from '../shared/types';
 import { EVENT_SQL, SNAPSHOT_SQL, type Database } from './database';
+import { demoTasks } from '../shared/demo';
 
 const fields = z.object({
   title: z.string().trim().min(1).max(200), description: z.string().max(10000),
@@ -10,7 +11,7 @@ const fields = z.object({
   status: z.enum(STATUSES), position: z.number().finite().min(-1e15).max(1e15),
 });
 const createSchema = fields.omit({ position: true }).extend({ description: fields.shape.description.default(''), priority: fields.shape.priority.default('medium'), assignee: fields.shape.assignee.default(''), status: fields.shape.status.default('Backlog') }).strict();
-const patchSchema = fields.partial().extend({ expectedVersion: z.number().int().positive().optional() }).strict().refine(value => Object.keys(value).some(key => key !== 'expectedVersion'), 'No changes supplied');
+const patchSchema = fields.partial().extend({ expectedVersion: z.number().int().positive().optional(), rankBeforeId: z.string().max(100).nullable().optional(), rankAfterId: z.string().max(100).nullable().optional() }).strict().refine(value => Object.keys(value).some(key => !['expectedVersion', 'rankBeforeId', 'rankAfterId'].includes(key)), 'No changes supplied').refine(value => value.rankBeforeId === undefined && value.rankAfterId === undefined || value.status !== undefined && value.position !== undefined, 'Rank rebalance requires status and position');
 const decode = (row: Record<string, unknown>): Snapshot => ({ revision: Number(row.revision), tasks: JSON.parse(String(row.payload)) });
 const snapshot = async (db: Database) => decode((await db.prepare(SNAPSHOT_SQL).all()).results[0]);
 
@@ -31,6 +32,15 @@ export function createApp(getDatabase: (env: Record<string, unknown>) => Databas
   });
   app.get('/api/health', c => c.json({ status: 'ok' }));
   app.get('/api/board', async c => c.json(await snapshot(getDatabase(c.env))));
+  app.post('/api/demo', async c => {
+    const db = getDatabase(c.env);
+    const now = new Date().toISOString();
+    const output = await db.batch([
+      db.prepare(`INSERT INTO tasks(id,title,description,priority,assignee,status,position,updatedAt) VALUES ${demoTasks.map(() => '(?,?,?,?,?,?,?,?)').join(',')} ON CONFLICT(id) DO NOTHING`).bind(...demoTasks.flatMap((task, index) => [`demo-${String(index + 1).padStart(4, '0')}`, task.title, task.description, task.priority, task.assignee, task.status, (index % 3 + 1) * 1024, now])),
+      db.prepare(EVENT_SQL).bind('created'), db.prepare(SNAPSHOT_SQL),
+    ]);
+    return c.json(decode(output[2].results[0]));
+  });
   app.post('/api/tasks', async c => {
     const result = createSchema.safeParse(await c.req.json());
     if (!result.success) return c.json({ error: result.error.issues[0].message }, 400);
@@ -44,15 +54,22 @@ export function createApp(getDatabase: (env: Record<string, unknown>) => Databas
   app.patch('/api/tasks/:id', async c => {
     const result = patchSchema.safeParse(await c.req.json());
     if (!result.success) return c.json({ error: result.error.issues[0].message }, 400);
-    const { expectedVersion, ...patch } = result.data;
+    const { expectedVersion, rankBeforeId, rankAfterId, ...patch } = result.data;
     const keys = Object.keys(patch) as (keyof typeof patch)[];
     const db = getDatabase(c.env);
+    const rebalance = rankBeforeId !== undefined || rankAfterId !== undefined;
+    const versionWhere = expectedVersion === undefined ? '' : 'AND version=?';
+    const guard = [c.req.param('id'), ...expectedVersion === undefined ? [] : [expectedVersion]];
+    const normalization = rebalance ? [db.prepare(`WITH ranked AS (SELECT id, ROW_NUMBER() OVER (ORDER BY position,id)*1024 AS rank FROM tasks WHERE status=? AND id<>?) UPDATE tasks SET position=(SELECT rank FROM ranked WHERE ranked.id=tasks.id) WHERE id IN (SELECT id FROM ranked) AND EXISTS(SELECT 1 FROM tasks WHERE id=? ${versionWhere})`).bind(patch.status, c.req.param('id'), ...guard)] : [];
+    const assignments = keys.map(key => rebalance && key === 'position' ? `position=(COALESCE((SELECT position FROM tasks WHERE id=? AND status=?),0)+COALESCE((SELECT position FROM tasks WHERE id=? AND status=?),(SELECT COALESCE(MAX(position),0)+2048 FROM tasks WHERE status=?)))/2` : `${key}=?`);
+    const values = keys.flatMap(key => rebalance && key === 'position' ? [rankBeforeId ?? null, patch.status, rankAfterId ?? null, patch.status, patch.status] : [patch[key]]);
     const output = await db.batch([
-      db.prepare(`UPDATE tasks SET ${keys.map(key => `${key}=?`).join(',')}, updatedAt=?, version=version+1 WHERE id=? ${expectedVersion === undefined ? '' : 'AND version=?'}`).bind(...keys.map(key => patch[key]), new Date().toISOString(), c.req.param('id'), ...expectedVersion === undefined ? [] : [expectedVersion]),
+      ...normalization,
+      db.prepare(`UPDATE tasks SET ${assignments.join(',')}, updatedAt=?, version=version+1 WHERE id=? ${versionWhere}`).bind(...values, new Date().toISOString(), ...guard),
       db.prepare(EVENT_SQL).bind('updated'), db.prepare(SNAPSHOT_SQL),
     ]);
-    const board = decode(output[2].results[0]);
-    if (!output[0].meta?.changes) return c.json({ error: board.tasks.some(task => task.id === c.req.param('id')) ? 'Someone changed this task. The latest version is now shown; review and try again.' : 'This task was deleted by another collaborator.', board }, board.tasks.some(task => task.id === c.req.param('id')) ? 409 : 404);
+    const board = decode(output[output.length - 1].results[0]);
+    if (!output[normalization.length].meta?.changes) return c.json({ error: board.tasks.some(task => task.id === c.req.param('id')) ? 'Someone changed this task. The latest version is now shown; review and try again.' : 'This task was deleted by another collaborator.', board }, board.tasks.some(task => task.id === c.req.param('id')) ? 409 : 404);
     return c.json(board);
   });
   app.delete('/api/tasks/:id', async c => {

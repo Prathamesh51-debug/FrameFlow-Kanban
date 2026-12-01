@@ -60,3 +60,25 @@ test('SSE opens with a canonical board snapshot including deleted tasks', async 
   expect(new TextDecoder().decode(value)).toContain('event: board');
   await reader.cancel();
 });
+test('sample loading is idempotent and preserves edited sample tasks', async () => {
+  const first = await (await request('/api/demo', 'POST')).json();
+  expect(first.tasks).toHaveLength(12);
+  await request('/api/tasks/demo-0001', 'PATCH', { title: 'Edited sample', expectedVersion: 1 });
+  const second = await (await request('/api/demo', 'POST')).json();
+  expect(second.tasks).toHaveLength(12);
+  expect(second.tasks.find((task: { id: string }) => task.id === 'demo-0001').title).toBe('Edited sample');
+});
+test('rebalances exhausted destination ranks atomically and logs the resulting order', async () => {
+  const first = await create('First');
+  const a = first.tasks[0];
+  const second = await create('Second');
+  const b = second.tasks.find((t: { id: string }) => t.id !== a.id);
+  await request(`/api/tasks/${a.id}`, 'PATCH', { position: 2047.9999999999998, expectedVersion: 1 });
+  const third = await create('Moving');
+  const moving = third.tasks.find((t: { title: string }) => t.title === 'Moving');
+  const response = await request(`/api/tasks/${moving.id}`, 'PATCH', { status: 'Todo', position: 2048, rankBeforeId: a.id, rankAfterId: b.id, expectedVersion: 1 });
+  expect(response.status).toBe(200);
+  const result = await response.json();
+  expect(result.tasks.map((t: { title: string }) => t.title)).toEqual(['First', 'Moving', 'Second']);
+  expect(result.revision).toBeGreaterThan(third.revision);
+});
