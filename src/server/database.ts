@@ -4,7 +4,11 @@ export interface Statement {
 }
 export interface Database {
   prepare(sql: string): Statement;
-  batch(statements: Statement[]): Promise<{ results: Record<string, unknown>[]; meta?: { changes?: number } }[]>;
+  batch(
+    statements: Statement[],
+  ): Promise<
+    { results: Record<string, unknown>[]; meta?: { changes?: number } }[]
+  >;
 }
 
 // Captured in the same transaction as the write. Revision order is commit order.
