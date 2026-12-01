@@ -9,6 +9,7 @@ import {
   Minus,
 } from "lucide-react";
 import type { Task } from "../shared/types";
+import { TaskArtwork } from "./TaskArtwork";
 
 export const initials = (name: string) =>
   name
@@ -63,8 +64,11 @@ export function TaskCard({
         </button>
       </div>
       <button className="card-open" onClick={onOpen} disabled={disabled}>
-        <h3>{task.title}</h3>
-        {task.description && <p>{task.description}</p>}
+        <TaskArtwork id={task.id} />
+        <span className="card-body">
+          <h3>{task.title}</h3>
+          {task.description && <p>{task.description}</p>}
+        </span>
       </button>
       <footer className="card-footer">
         <span className="card-meta">
@@ -76,7 +80,7 @@ export function TaskCard({
           <span>
             {disabled
               ? "Saving…"
-              : `REL-${task.id.replace(/-/g, "").slice(0, 4).toUpperCase()}`}
+              : `HOI-${task.id.startsWith("demo-") ? task.id.slice(-4) : task.id.replace(/-/g, "").slice(0, 4).toUpperCase()}`}
           </span>
         </span>
         <span className="assignee" title={task.assignee || "Unassigned"}>

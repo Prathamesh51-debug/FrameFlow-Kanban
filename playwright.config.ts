@@ -10,10 +10,19 @@ export default defineConfig({
     screenshot: "only-on-failure",
     trace: "retain-on-failure",
   },
-  webServer: {
-    command: "npm run dev",
-    url: "http://127.0.0.1:5187",
-    reuseExistingServer: !process.env.CI,
-    timeout: 30000,
-  },
+  webServer: [
+    {
+      command: "node --import tsx src/server/node.ts --port 3017",
+      url: "http://127.0.0.1:3017/api/health",
+      reuseExistingServer: false,
+      env: { DATABASE_PATH: "data/e2e.sqlite" },
+      timeout: 30000,
+    },
+    {
+      command: "node node_modules/vite/bin/vite.js --host 127.0.0.1",
+      url: "http://127.0.0.1:5187",
+      reuseExistingServer: false,
+      timeout: 30000,
+    },
+  ],
 });

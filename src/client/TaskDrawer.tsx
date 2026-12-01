@@ -39,8 +39,13 @@ export function TaskDrawer({
   const [saving, setSaving] = useState(false),
     [confirmDelete, setConfirmDelete] = useState(false);
   useEffect(() => {
-    dialog.current?.showModal();
-    return () => dialog.current?.close();
+    const instance = dialog.current;
+    const opener = document.activeElement;
+    instance?.showModal();
+    return () => {
+      instance?.close();
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+    };
   }, []);
   const update = (key: keyof TaskInput, value: string) =>
     setForm((current) => ({ ...current, [key]: value }));
@@ -73,7 +78,7 @@ export function TaskDrawer({
       <div className="drawer-content">
         <header className="drawer-top">
           <span className="eyebrow">
-            {task ? "TASK DETAILS" : "A LITTLE MOMENTUM"}
+            {task ? "Task details" : "The next chapter"}
           </span>
           <button
             className="icon-button"
@@ -85,12 +90,12 @@ export function TaskDrawer({
           </button>
         </header>
         <h2 id="drawer-title">
-          {task ? "Make the next move." : "What’s up next?"}
+          {task ? "The whole story." : "What’s up next?"}
         </h2>
         <p className="muted">
           {task
-            ? "Keep the details clear. Keep the work moving."
-            : "Great projects move forward one task at a time."}
+            ? "Every detail brings the next release a little closer."
+            : "The next release starts with a clear first step."}
         </p>
         {error && (
           <div className="error-banner" role="alert">
@@ -205,8 +210,7 @@ export function TaskDrawer({
           </datalist>
           {task && (
             <p className="task-meta">
-              Last updated {new Date(task.updatedAt).toLocaleString()} · Version{" "}
-              {task.version}
+              Last updated {new Date(task.updatedAt).toLocaleString()}
             </p>
           )}
           <footer className="drawer-footer">

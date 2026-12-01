@@ -19,13 +19,12 @@ import {
   Search,
   LayoutGrid,
   Layers3,
-  ChevronDown,
   SlidersHorizontal,
   Circle,
   CircleDashed,
   Clock3,
   CircleCheck,
-  ArrowUpRight,
+  Share2,
   X,
   Radio,
   FlaskConical,
@@ -188,51 +187,16 @@ export default function App() {
   }
   return (
     <div className="app-shell">
-      <aside className="sidebar">
-        <a className="brand" href="/" aria-label="Relay home">
-          <span className="brand-symbol">r</span>relay
-          <span className="brand-period">.</span>
+      <header className="topbar">
+        <a className="brand" href="/" aria-label="Hoichoi workspace">
+          hoichoi<span className="brand-product">work</span>
         </a>
-        <div className="workspace-label">YOUR WORKSPACE</div>
-        <div className="workspace">
-          <span className="workspace-icon">P</span>
-          <div>
-            <strong>Product studio</strong>
-            <span>Let’s build something good</span>
-          </div>
-          <ChevronDown size={15} />
-        </div>
-        <div className="nav-label">WORKSPACE</div>
-        <nav aria-label="Workspace">
-          <a className="nav-item selected" href="/" aria-current="page">
-            <LayoutGrid size={18} /> Product board{" "}
-            <span>{board.tasks.length}</span>
+        <nav className="workspace-nav" aria-label="Workspace">
+          <a href="/" aria-current="page">
+            <LayoutGrid size={16} /> Product board
           </a>
         </nav>
-        <div className="sidebar-note">
-          <Layers3 size={22} />
-          <strong>
-            Small steps.
-            <br />
-            Shared momentum.
-          </strong>
-          <p>A clear place for your team’s next big thing.</p>
-          <span className="note-line" />
-        </div>
-        <footer className="profile">
-          <span className="avatar profile-avatar">PP</span>
-          <div>
-            <strong>Prathamesh Prasad</strong>
-            <span>Product workspace</span>
-          </div>
-        </footer>
-      </aside>
-      <div className="main-shell">
-        <header className="topbar">
-          <div className="breadcrumb">
-            Workspace <span>/</span>
-            <strong>Product board</strong>
-          </div>
+        <div className="header-actions">
           <div className={`connection ${board.connection}`} role="status">
             <Radio size={14} />
             {board.connection === "live"
@@ -241,63 +205,102 @@ export default function App() {
                 ? "Connecting…"
                 : "Reconnecting…"}
           </div>
-        </header>
-        <main>
-          <div className="page-heading">
-            <div>
-              <div className="eyebrow">A SHARED SPACE TO MAKE PROGRESS</div>
-              <h1>
-                Good work, in motion<span>.</span>
-              </h1>
-              <p>Big ideas to done deals. Keep it all moving, together.</p>
-            </div>
+          <span
+            className="profile-avatar avatar"
+            title="Workspace by Prathamesh Prasad"
+          >
+            PP
+          </span>
+        </div>
+      </header>
+      <main>
+        <section className="premiere-hero" aria-labelledby="premiere-title">
+          <div className="hero-art" aria-hidden="true">
+            <span className="hero-orbit" />
+            <span className="hero-window hero-window-one" />
+            <span className="hero-window hero-window-two" />
+            <span className="hero-silhouette" />
+            <span className="hero-film-line" />
+          </div>
+          <div className="hero-content">
+            <p className="hero-kicker">
+              <span /> A shared production workspace
+            </p>
+            <h1 id="premiere-title">Stories in motion.</h1>
+            <p className="hero-description">
+              The next release starts with the next task.
+              <br />
+              Bring the whole team into the picture.
+            </p>
             <button
-              className="button primary"
+              className="button primary hero-action"
+              data-new-task
               onClick={() => setDrawer({ task: null, status: "Backlog" })}
               disabled={board.revision < 0}
             >
               <Plus size={18} /> New task
             </button>
+            <span className="hero-note">One board. Every handoff in view.</span>
           </div>
+          <div className="hero-caption" aria-hidden="true">
+            <span>hoichoi work</span>
+            <strong>
+              Great stories
+              <br />
+              start together.
+            </strong>
+          </div>
+        </section>
+
+        <section className="board-section" aria-labelledby="board-heading">
           <div className="board-summary">
             <div className="summary-title">
               <span className="project-mark">
-                <Layers3 size={22} />
+                <Layers3 size={21} />
               </span>
               <div>
-                <strong>Product board</strong>
-                <span>One team. One clear picture.</span>
+                <h2 id="board-heading">Your production slate</h2>
+                <p>{board.tasks.length} tasks, one shared picture.</p>
               </div>
             </div>
-            <div className="progress-block">
-              <div>
-                <span>Overall progress</span>
-                <strong>
-                  {done}
-                  <span> / {board.tasks.length} done</span>
-                </strong>
+            <div className="summary-actions">
+              <div className="progress-block">
+                <div>
+                  <span>Release progress</span>
+                  <strong>
+                    {done}
+                    <span> / {board.tasks.length} done</span>
+                  </strong>
+                </div>
+                <div
+                  className="progress-track"
+                  role="progressbar"
+                  aria-label="Completed tasks"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={progress}
+                >
+                  <span style={{ width: `${progress}%` }} />
+                </div>
               </div>
-              <div className="progress-track">
-                <span style={{ width: `${progress}%` }} />
+              <div className="team-stack" aria-label="Assigned teammates">
+                {[
+                  ...new Set(
+                    board.tasks.map((task) => task.assignee).filter(Boolean),
+                  ),
+                ]
+                  .slice(0, 4)
+                  .map((name, index) => (
+                    <span
+                      className="avatar"
+                      key={name}
+                      data-color={index}
+                      title={name}
+                    >
+                      {initials(name)}
+                    </span>
+                  ))}
               </div>
-            </div>
-            <div className="team-stack" aria-label="Assigned teammates">
-              {[
-                ...new Set(
-                  board.tasks.map((task) => task.assignee).filter(Boolean),
-                ),
-              ]
-                .slice(0, 4)
-                .map((name, index) => (
-                  <span
-                    className="avatar"
-                    key={name}
-                    data-color={index}
-                    title={name}
-                  >
-                    {initials(name)}
-                  </span>
-                ))}
               <button
                 className="share-button"
                 aria-label="Copy board link"
@@ -314,24 +317,21 @@ export default function App() {
                   }
                 }}
               >
-                {copied ? (
-                  <CircleCheck size={17} />
-                ) : (
-                  <ArrowUpRight size={17} />
-                )}
+                {copied ? <CircleCheck size={18} /> : <Share2 size={18} />}
               </button>
             </div>
           </div>
+
           <div className="board-toolbar">
             <div className="view-tab">
               <LayoutGrid size={16} /> Board <span>{board.tasks.length}</span>
             </div>
             <div className="filter-controls">
               <div className="search-field">
-                <Search size={16} />
+                <Search size={17} />
                 <input
                   aria-label="Search tasks"
-                  placeholder="Search tasks…"
+                  placeholder="Search the slate…"
                   value={filters.q}
                   onChange={(event) => filter({ q: event.target.value })}
                 />
@@ -340,7 +340,7 @@ export default function App() {
                     aria-label="Clear search"
                     onClick={() => filter({ q: "" })}
                   >
-                    <X size={14} />
+                    <X size={15} />
                   </button>
                 )}
               </div>
@@ -380,9 +380,10 @@ export default function App() {
               </button>
             </div>
           </div>
+
           {tools && (
             <div className="demo-controls">
-              <FlaskConical size={18} />
+              <FlaskConical size={19} />
               <div>
                 <strong>Try the failure flow</strong>
                 <span>
@@ -416,11 +417,13 @@ export default function App() {
             </div>
           )}
           {board.revision >= 0 && !board.tasks.length && (
-            <div className="demo-controls">
-              <Layers3 size={20} />
+            <div className="empty-board-intro">
+              <span className="empty-board-mark">
+                <Layers3 size={24} />
+              </span>
               <div>
-                <strong>Your next project starts here.</strong>
-                <span>Create a task, or explore a sample product board.</span>
+                <strong>Your next release starts here.</strong>
+                <p>Create the first task, or explore a sample product slate.</p>
               </div>
               <button
                 className="button secondary"
@@ -456,10 +459,11 @@ export default function App() {
                 className="text-button"
                 onClick={() => filter({ q: "", priority: "", assignee: "" })}
               >
-                Clear filters <X size={13} />
+                Clear filters <X size={14} />
               </button>
             </div>
           )}
+
           {board.revision < 0 ? (
             <div className="loading-board" aria-label="Loading board">
               {STATUSES.map((status) => (
@@ -496,13 +500,14 @@ export default function App() {
             </DndContext>
           )}
           <footer className="board-footnote">
+            <span>Drag to move. Open a task for the whole story.</span>
             <span>
-              <span className="live-dot" /> A little clarity goes a long way.
+              Hoichoi-inspired workspace{" "}
+              <span className="footer-separator">/</span> Prathamesh Prasad
             </span>
-            <span>Drag to move · Open a task to edit</span>
           </footer>
-        </main>
-      </div>
+        </section>
+      </main>
       {drawer && (
         <TaskDrawer
           key={drawer.task?.id || "new"}

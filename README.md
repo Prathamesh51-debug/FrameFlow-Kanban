@@ -1,6 +1,6 @@
-# Relay
+# Hoichoi Premiere
 
-A collaborative Kanban board built with React, TypeScript, a Node.js API, and SQL persistence. Four columns, one shared view of the work.
+A Hoichoi-inspired collaborative Kanban board built with React, TypeScript, a Node.js API, and SQL persistence. Four columns, one shared view of the work. The selected Premiere design brings a cinematic red-and-purple hero, original poster artwork, dark task panels, and an accessible matching details drawer.
 
 ## Run locally
 
@@ -29,7 +29,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-The browser test starts the development servers if needed and uses two isolated sessions. Use a disposable local database for automated checks; sample data is added and test tasks are removed on success.
+Browser checks start their own development servers, use a separate `data/e2e.sqlite` database, and exercise two isolated browser sessions. The production application keeps its normal `data/relay.sqlite` database. The checks cover collaboration, URL state, rollback, conflicts, persisted dragging, and the mobile task drawer.
 
 ## Features
 
@@ -77,9 +77,9 @@ SQLite was chosen for a one-day assignment so reviewers can run the full product
 
 ## Scope and limitations
 
-All functional requirements in the brief are implemented. This is one shared demonstration board. It does not implement user authentication, permissions, invitations, separate projects, activity history, or offline editing. Assignees are names, not authenticated identities. Do not put sensitive information on the shared demo. The hosted site starts private; an evaluator needs access before using its URL.
+All functional requirements in the brief are implemented. This is one shared demonstration board. It does not implement user authentication, permissions, invitations, separate projects, activity history, or offline editing. Assignees are names, not authenticated identities. Access controls must be configured separately before exposing a hosted board containing private data.
 
-Full-board snapshots favor simple, provable reconciliation for a small board over bandwidth efficiency. The event log is not compacted and would need retention at production scale. Live propagation has up to roughly 1.2 seconds of polling latency plus network time. The Node adapter uses the experimental built-in SQLite module in Node 24. The optional web font falls back to system fonts when unavailable.
+Full-board snapshots favor simple, provable reconciliation for a small board over bandwidth efficiency. The event log is not compacted and would need retention at production scale. Live propagation has up to roughly 1.2 seconds of polling latency plus network time. The Node adapter uses the experimental built-in SQLite module in Node 24. Fonts and original decorative artwork work without external asset requests.
 
 ## Author
 
